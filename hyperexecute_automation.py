@@ -60,6 +60,17 @@ def ui_error(message: str) -> None:
     print(f"  [ERROR] {message}")
 
 
+# Per-plugin log files written on the run nodes. Collected as a separate
+# "plugins" artifact (never the uploaded plugin jars).
+DEFAULT_PLUGIN_ARTIFACT_PATHS = [
+    # Written by plugin_logging.groovy (hooked into the jmx Test Plan):
+    #   datadog-backend-listener.log   - org.datadog.* (DEBUG)
+    #   dynatrace-mint-listener.log    - com.dynatrace.* (DEBUG)
+    #   jmeter-backend-listener.log    - JMeter BackendListener engine (DEBUG)
+    "plugin-logs/**/*",
+]
+
+
 class HyperExecuteAPI:
     """Class to handle HyperExecute API operations"""
 
@@ -288,7 +299,9 @@ class HyperExecuteAPI:
                     concurrency: int = 1, splitcsv: bool = False,
                     job_label: Optional[str] = None,
                     report_args: Optional[List[str]] = None,
-                    report_dir: str = "report") -> Optional[str]:
+                    report_dir: str = "report",
+                    plugin_artifact_name: Optional[str] = "plugins",
+                    plugin_artifact_paths: Optional[List[str]] = None) -> Optional[str]:
         """
         Trigger a new JMeter job across one or more regions.
 
@@ -318,6 +331,11 @@ class HyperExecuteAPI:
             report_args: JMeter `args` array controlling report generation. If
                          None, a default `-e -o <report_dir>` is used.
             report_dir: HTML report output directory (also collected as artifact).
+            plugin_artifact_name: Name of the extra artifact that collects files
+                                  written by JMeter plugins (Datadog/Dynatrace
+                                  backend listeners, etc.). None/"" -> skip.
+            plugin_artifact_paths: Glob paths for that artifact. None -> defaults
+                                   (DEFAULT_PLUGIN_ARTIFACT_PATHS).
 
         Returns:
             Job ID if successful, None otherwise.
@@ -380,6 +398,14 @@ class HyperExecuteAPI:
                 }
             ]
         }
+
+        # Extra artifact for plugin output (Datadog / Dynatrace backend
+        # listeners and any other plugin that writes logs/results to disk).
+        if plugin_artifact_name:
+            payload["uploadArtefacts"].append({
+                "name": plugin_artifact_name,
+                "path": list(plugin_artifact_paths or DEFAULT_PLUGIN_ARTIFACT_PATHS),
+            })
 
         # Only send these HyperExecute-level knobs when the customer set them.
         if max_vusers_per_vm is not None:
@@ -594,6 +620,12 @@ def _add_run_args(p: argparse.ArgumentParser) -> None:
                         '(-J property overrides are rejected).')
 
     # Polling / output
+    p.add_argument('--plugin-artifact-name', type=str, default='plugins',
+                   help="Name of the extra artifact collecting plugin output "
+                        "(default: plugins). Pass '' to disable.")
+    p.add_argument('--plugin-artifact-paths', type=str, nargs='+', default=None,
+                   help='Glob paths for the plugin artifact (default: '
+                        + ' '.join(DEFAULT_PLUGIN_ARTIFACT_PATHS) + ')')
     p.add_argument('--job-poll-interval', type=int, default=10,
                    help='Job status poll interval seconds (default: 10)')
     p.add_argument('--artifact-poll-interval', type=int, default=10,
@@ -641,6 +673,8 @@ def _run_test(api: 'HyperExecuteAPI', args, jmx_path: str) -> None:
         job_label=args.job_label,
         report_args=report_args,
         report_dir=args.report_dir,
+        plugin_artifact_name=args.plugin_artifact_name,
+        plugin_artifact_paths=args.plugin_artifact_paths,
     )
     if not job_id:
         ui_error("Failed to trigger job. Exiting.")
@@ -669,6 +703,14 @@ def _run_test(api: 'HyperExecuteAPI', args, jmx_path: str) -> None:
             if not api.download_artifact(job_id, artifact_name=name,
                                          output_filename=f"{prefix}_{name}.zip"):
                 failed.append(name)
+        # Plugin artifact is best-effort: if the plugins wrote nothing that
+        # matched, HyperExecute may not create it - warn instead of failing.
+        if args.plugin_artifact_name:
+            pname = args.plugin_artifact_name
+            if not api.download_artifact(job_id, artifact_name=pname,
+                                         output_filename=f"{prefix}_{pname}.zip"):
+                print(f"  [WARN] Plugin artifact '{pname}' not available "
+                      "(no matching plugin output on the run nodes)")
         if failed:
             ui_error(f"Failed to download artifact(s): {', '.join(failed)}")
             sys.exit(1)

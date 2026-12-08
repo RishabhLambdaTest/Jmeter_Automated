@@ -1,0 +1,150 @@
+{
+  "version": 15,
+  "variables": [],
+  "tiles": {
+    "0": {
+      "type": "markdown",
+      "content": "## JMeter Load Test (HyperExecute)\nJMeter metrics sent by the Dynatrace MINT backend listener (`jmeter.usermetrics.*`). Dimensions: `testname`, `users`, `transaction`."
+    },
+    "1": {
+      "type": "data",
+      "title": "Active users",
+      "query": "timeseries active = max(jmeter.usermetrics.maxactivethreads), started = max(jmeter.usermetrics.startedthreads), finished = max(jmeter.usermetrics.finishedthreads)",
+      "visualization": "lineChart"
+    },
+    "2": {
+      "type": "data",
+      "title": "Total requests",
+      "query": "timeseries requests = sum(jmeter.usermetrics.transaction.count)\n| fieldsAdd total = arraySum(requests)\n| fields total",
+      "visualization": "singleValue"
+    },
+    "3": {
+      "type": "data",
+      "title": "Total errors",
+      "query": "timeseries errors = sum(jmeter.usermetrics.transaction.error)\n| fieldsAdd total = arraySum(errors)\n| fields total",
+      "visualization": "singleValue"
+    },
+    "4": {
+      "type": "data",
+      "title": "Mean response time by transaction (ms)",
+      "query": "timeseries mean_ms = avg(jmeter.usermetrics.transaction.meantime), by: { transaction }",
+      "visualization": "lineChart"
+    },
+    "5": {
+      "type": "data",
+      "title": "Max response time by transaction (ms)",
+      "query": "timeseries max_ms = max(jmeter.usermetrics.transaction.maxtime), by: { transaction }",
+      "visualization": "lineChart"
+    },
+    "6": {
+      "type": "data",
+      "title": "Requests vs errors",
+      "query": "timeseries requests = sum(jmeter.usermetrics.transaction.count), errors = sum(jmeter.usermetrics.transaction.error)",
+      "visualization": "barChart"
+    },
+    "7": {
+      "type": "data",
+      "title": "Per-transaction summary",
+      "query": "timeseries requests = sum(jmeter.usermetrics.transaction.count), errors = sum(jmeter.usermetrics.transaction.error), min_ms = min(jmeter.usermetrics.transaction.mintime), mean_ms = avg(jmeter.usermetrics.transaction.meantime), max_ms = max(jmeter.usermetrics.transaction.maxtime), by: { transaction }\n| fieldsAdd requests = arraySum(requests), errors = arraySum(errors), min_ms = arrayMin(min_ms), mean_ms = round(arrayAvg(mean_ms), decimals: 1), max_ms = arrayMax(max_ms)\n| fieldsAdd error_pct = round(100.0 * errors / requests, decimals: 1)\n| fields transaction, requests, errors, error_pct, min_ms, mean_ms, max_ms\n| sort transaction asc",
+      "visualization": "table"
+    },
+    "8": {
+      "type": "data",
+      "title": "Throughput (hits per minute)",
+      "query": "timeseries hits = sum(jmeter.usermetrics.transaction.hits)",
+      "visualization": "lineChart"
+    },
+    "9": {
+      "type": "data",
+      "title": "Error rate %",
+      "query": "timeseries e = sum(jmeter.usermetrics.transaction.error), c = sum(jmeter.usermetrics.transaction.count)\n| fieldsAdd error_pct = round(100.0 * arraySum(e) / arraySum(c), decimals: 1)\n| fields error_pct",
+      "visualization": "singleValue"
+    },
+    "10": {
+      "type": "data",
+      "title": "Peak users",
+      "query": "timeseries u = max(jmeter.usermetrics.maxactivethreads), s = max(jmeter.usermetrics.startedthreads)\n| fieldsAdd peak = arrayMax(s)\n| fields peak",
+      "visualization": "singleValue"
+    },
+    "11": {
+      "type": "data",
+      "title": "Data received (bytes)",
+      "query": "timeseries received = sum(jmeter.usermetrics.transaction.receivedbytes), sent = sum(jmeter.usermetrics.transaction.sentbytes)",
+      "visualization": "lineChart"
+    }
+  },
+  "layouts": {
+    "0": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 2
+    },
+    "2": {
+      "x": 0,
+      "y": 2,
+      "w": 6,
+      "h": 3
+    },
+    "3": {
+      "x": 6,
+      "y": 2,
+      "w": 6,
+      "h": 3
+    },
+    "9": {
+      "x": 12,
+      "y": 2,
+      "w": 6,
+      "h": 3
+    },
+    "10": {
+      "x": 18,
+      "y": 2,
+      "w": 6,
+      "h": 3
+    },
+    "1": {
+      "x": 0,
+      "y": 5,
+      "w": 12,
+      "h": 6
+    },
+    "8": {
+      "x": 12,
+      "y": 5,
+      "w": 12,
+      "h": 6
+    },
+    "4": {
+      "x": 0,
+      "y": 11,
+      "w": 12,
+      "h": 6
+    },
+    "5": {
+      "x": 12,
+      "y": 11,
+      "w": 12,
+      "h": 6
+    },
+    "6": {
+      "x": 0,
+      "y": 17,
+      "w": 12,
+      "h": 5
+    },
+    "11": {
+      "x": 12,
+      "y": 17,
+      "w": 12,
+      "h": 5
+    },
+    "7": {
+      "x": 0,
+      "y": 22,
+      "w": 24,
+      "h": 8
+    }
+  }
+}
