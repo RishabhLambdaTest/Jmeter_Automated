@@ -21,14 +21,30 @@ It is the k6 version of [`hyperexecute_automation.py`](../hyperexecute_automatio
 
 Requirements: Python 3.8+ and `requests` (`pip install -r requirements.txt`).
 
+Run every command from the repository root, where the script and the sample test live.
+
 ---
 
-## Quick start
+## Credentials
+
+The script needs your LambdaTest username and access key. Set them once per shell:
 
 ```bash
 export LAMBDATEST_USERNAME=<username>
 export LAMBDATEST_ACCESS_KEY=<access key>
+```
 
+Or pass them on each command with `--userName <username> --accessKey <access key>`. Flags win over the environment variables.
+
+Without credentials the script stops with `Credentials required` before it calls any API.
+
+---
+
+## Quick start
+
+A command is always required: `create`, `upload` or `trigger`. Running the script with no command prints the usage and exits.
+
+```bash
 # 1. Create a k6 project and upload the script (and any data files). Prints the Project ID.
 python3 hyperexecute_k6_automation.py create \
   --project-name my-k6-api-test \
@@ -112,7 +128,10 @@ The script downloads every artifact into `results/`, unzips it, and prints a sum
   HTML report     results/..._k6-reports/.../k6-report.html
 ```
 
+Each artifact is saved as `<prefix>_<artifact>.zip` and unzipped into the folder `<prefix>_<artifact>/`. The prefix is `results/<jobId>` unless you set `--output`.
+
 Notes:
+- **Failed jobs:** reports are still downloaded when the job fails (for example, when a threshold is crossed). The script then exits with code `1`, so a CI step fails too.
 - **Short runs:** k6 skips the HTML report on very short runs ("not enough data").
 - **Extra files:** collect any other file the script writes with `--extra-artifact "name=glob1,glob2"`.
 
@@ -137,6 +156,14 @@ The script checks all of these locally before calling the API, so mistakes fail 
 
 ## Command reference
 
+All commands accept `--userName`, `--accessKey` and `--debug`.
+
+| Command | Required flags | What it does |
+|---|---|---|
+| `create` | `--project-name`, `--files` | Creates a k6 project and uploads the files. Add `--run` (with `--vus` and `--duration`) to run a test right away. |
+| `upload` | `--project-id`, `--files` | Uploads or replaces files in an existing project. |
+| `trigger` | `--project-id`, `--script`, `--vus`, `--duration` | Runs a test, waits for it, downloads the reports. |
+
 `trigger` (and `create --run`) options:
 
 | Flag | Meaning |
@@ -150,9 +177,27 @@ The script checks all of these locally before calling the API, so mistakes fail 
 | `--platform` | `azure` / `aws` / `gcp` (optional) |
 | `--max-vusers-per-vm` | VUs per VM (controls sharding) |
 | `--global-timeout` | Job timeout in minutes |
+| `--concurrency` | Job concurrency (default `1`) |
 | `--job-label` | Label shown on the dashboard |
 | `--extra-artifact` | Extra files to collect, as `name=glob[,glob]` |
 | `--no-report-artifact` | Skip the `k6-report` (`handleSummary`) artifact |
 | `--output` | Prefix for downloaded zips (default `results/<jobId>`) |
 | `--no-download` | Only run, don't download |
+| `--job-poll-interval` / `--artifact-poll-interval` | Seconds between status checks (default `10` each) |
 | `--debug` | Print the HTTP calls and payloads |
+
+---
+
+## Troubleshooting
+
+| Message | Cause and fix |
+|---|---|
+| `the following arguments are required: command` | No command given. Add `create`, `upload` or `trigger`. |
+| `Credentials required` | Set `LAMBDATEST_USERNAME` and `LAMBDATEST_ACCESS_KEY`, or pass `--userName` and `--accessKey`. |
+| `Project ID required` | Pass `--project-id` or set `HYPEREXECUTE_PROJECT_ID`. `create` prints the ID. |
+| `A project named '...' already exists` | Use `trigger` with that project's ID, or pick another `--project-name`. |
+| `Fix these before triggering:` | A local check failed (see the rules table above). Nothing was sent to the platform. |
+| `Trigger rejected (HTTP 4xx)` | The platform refused the payload. Re-run with `--debug` to see the request and the response. |
+| `No HTML report found` | The run was too short for k6 to build the dashboard. Use a longer `--duration`. |
+| `Not produced: k6-report` | The script has no `handleSummary()` that writes `k6-report-*` files. Add one, or pass `--no-report-artifact`. |
+| `NotOpenSSLWarning` from `urllib3` | A harmless warning from the macOS system Python. The script still works. |

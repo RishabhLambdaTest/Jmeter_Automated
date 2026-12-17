@@ -7,6 +7,8 @@ A Python script ([`hyperexecute_automation.py`](hyperexecute_automation.py)) tha
 
 Full pipeline covered: create project → upload files → (then) trigger job → monitor job → monitor artifacts → download results zip. Every parameter is supplied at runtime via CLI flags or environment variables.
 
+> **Running k6 instead of JMeter?** See [K6-Automation/README.md](K6-Automation/README.md) for the k6 script, [`hyperexecute_k6_automation.py`](hyperexecute_k6_automation.py).
+
 ---
 
 ## Requirements
